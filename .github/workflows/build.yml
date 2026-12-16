@@ -1,0 +1,47 @@
+name: Build APK
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Compiler l'APK
+        run: gradle :app:assembleRelease --no-daemon
+
+      - name: Renommer
+        run: cp app/build/outputs/apk/release/app-release.apk Carbubu.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Carbubu-apk
+          path: Carbubu.apk
+
+      - name: Publier la release (lien direct pour le téléphone)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="v1.0.${GITHUB_RUN_NUMBER}"
+          gh release create "$TAG" Carbubu.apk \
+            --title "Carbubu $TAG" \
+            --notes "APK à installer sur Android. Ouvre Carbubu.apk sur ton téléphone." \
+            --latest

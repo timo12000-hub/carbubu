@@ -1,0 +1,35 @@
+plugins { id 'com.android.application' }
+
+android {
+    namespace 'fr.pleinfrontiere.app'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'fr.pleinfrontiere.app'
+        minSdk 24
+        targetSdk 35
+        versionCode (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
+        versionName "1.0.${System.getenv('GITHUB_RUN_NUMBER') ?: '0'}"
+    }
+
+    signingConfigs {
+        // Clé fixe pour que chaque nouvel APK s'installe par-dessus l'ancien
+        shared {
+            storeFile file('carbubu.keystore')
+            storePassword 'carbubu123'
+            keyAlias 'carbubu'
+            keyPassword 'carbubu123'
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.shared
+        }
+        debug { signingConfig signingConfigs.shared }
+    }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}

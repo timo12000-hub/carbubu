@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Plein Frontière</title>
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <span class="logo">⛽</span>
+    <div>
+      <h1>Plein Frontière</h1>
+      <p id="where" class="sub">Position inconnue</p>
+    </div>
+  </div>
+  <button id="btnLocate" class="icon-btn" aria-label="Me localiser">◎</button>
+</header>
+
+<section class="controls">
+  <div class="fuel-row" id="fuelRow"></div>
+  <div class="ctrl-row">
+    <label class="radius">Rayon <b id="radiusVal">15 km</b>
+      <input type="range" id="radius" min="3" max="50" step="1" value="15">
+    </label>
+    <select id="sort" aria-label="Trier">
+      <option value="price">Moins cher</option>
+      <option value="dist">Plus proche</option>
+      <option value="score">Meilleur compromis</option>
+    </select>
+  </div>
+  <div class="chips" id="filters">
+    <button class="chip" data-f="open">🕐 Ouvert</button>
+    <button class="chip" data-f="h24">💳 24/24</button>
+    <button class="chip" data-f="air">🛞 Gonfleur</button>
+    <button class="chip" data-f="wash">🚿 Lavage</button>
+    <button class="chip" data-f="shop">🛒 Boutique</button>
+    <button class="chip" data-f="wc">🚻 Toilettes</button>
+    <button class="chip" data-f="fav">★ Favoris</button>
+  </div>
+</section>
+
+<main>
+  <section id="view-list" class="view active">
+    <div id="summary" class="summary hidden"></div>
+    <div id="list" class="list"></div>
+  </section>
+  <section id="view-map" class="view"><div id="map"></div></section>
+  <section id="view-border" class="view">
+    <div class="card">
+      <h2>Taux du jour</h2>
+      <div class="rate">
+        <div><span class="big" id="rateTxt">…</span><span class="muted" id="rateDate"></span></div>
+        <button id="btnRate" class="ghost">Actualiser</button>
+      </div>
+      <label class="field">Taux manuel (1 CHF = ? €)
+        <input id="rateManual" type="number" step="0.0001" inputmode="decimal" placeholder="auto">
+      </label>
+    </div>
+
+    <div class="card">
+      <h2>Je fais le plein où ?</h2>
+      <p class="muted">Compare le meilleur prix français trouvé autour de toi avec une station suisse.</p>
+      <div class="grid2">
+        <label class="field">Prix France (€/L)<input id="cFr" type="number" step="0.001" inputmode="decimal"></label>
+        <label class="field">Prix Suisse (CHF/L)<input id="cCh" type="number" step="0.001" inputmode="decimal"></label>
+        <label class="field">Litres à mettre<input id="cLiters" type="number" value="45" inputmode="numeric"></label>
+        <label class="field">Conso (L/100 km)<input id="cConso" type="number" step="0.1" value="6.5" inputmode="decimal"></label>
+        <label class="field">Détour aller-retour (km)<input id="cDetour" type="number" value="0" inputmode="numeric"></label>
+        <label class="field">Côté du détour
+          <select id="cSide"><option value="ch">Vers la Suisse</option><option value="fr">Vers la France</option></select>
+        </label>
+      </div>
+      <div id="verdict" class="verdict"></div>
+    </div>
+
+    <div class="card">
+      <h2>Mes stations suisses</h2>
+      <p class="muted">Pas de données ouvertes officielles en Suisse : note ici les prix que tu vois (ou ceux du radar TCS).</p>
+      <div class="grid2">
+        <label class="field">Nom / lieu<input id="chName" placeholder="ex. Vallorbe, Migrol"></label>
+        <label class="field">Carburant<select id="chFuel"></select></label>
+        <label class="field">Prix (CHF/L)<input id="chPrice" type="number" step="0.001" inputmode="decimal"></label>
+        <label class="field">Distance (km)<input id="chDist" type="number" inputmode="numeric"></label>
+      </div>
+      <button id="chAdd" class="primary">Ajouter / mettre à jour</button>
+      <div id="chList" class="ch-list"></div>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs">
+  <button class="tab active" data-v="list"><span>☰</span>Stations</button>
+  <button class="tab" data-v="map"><span>🗺</span>Carte</button>
+  <button class="tab" data-v="border"><span>🇨🇭</span>Frontière</button>
+</nav>
+
+<div id="sheet" class="sheet hidden" role="dialog" aria-modal="true">
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-body">
+    <div class="grab"></div>
+    <div id="sheetContent"></div>
+  </div>
+</div>
+
+<div id="locModal" class="sheet hidden">
+  <div class="sheet-backdrop" data-close></div>
+  <div class="sheet-body">
+    <div class="grab"></div>
+    <h2>Choisir un lieu</h2>
+    <label class="field">Ville ou code postal<input id="placeQ" placeholder="ex. Pontarlier, 25300"></label>
+    <div id="placeRes" class="place-res"></div>
+    <div class="quick">
+      <button class="ghost" data-place="46.9035,6.3554,Pontarlier">Pontarlier</button>
+      <button class="ghost" data-place="47.0594,6.7489,Morteau">Morteau</button>
+      <button class="ghost" data-place="46.7088,6.3833,Mouthe">Mouthe</button>
+      <button class="ghost" data-place="47.2378,6.0241,Besançon">Besançon</button>
+    </div>
+    <button id="useGps" class="primary">📍 Utiliser ma position GPS</button>
+  </div>
+</div>
+
+<div id="toast" class="toast hidden"></div>
+
+<script src="lib/leaflet.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

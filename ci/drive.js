@@ -36,6 +36,8 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   fs.writeFileSync(`${OUT}/api_sample.txt`, String(api)); L('[api]', String(api).slice(0, 300));
   await click('#btnLocate'); await wait(800); await shot('11_modal_lieu');
   await click('#useGps'); await wait(15000); await state('apres GPS'); await shot('12_apres_gps');
+  await shot('12b_neuchatel'); await state('neuchatel');
+  await click('.tab[data-v="border"]'); await wait(3000); await shot('12c_frontiere_ch'); await click('.tab[data-v="list"]');
   if (!(await ev(`document.querySelectorAll('.st').length`))) {
     await click('#btnLocate'); await wait(600); await click('[data-place^="46.9035"]'); await wait(12000);
     await state('apres Pontarlier'); await shot('13_pontarlier');

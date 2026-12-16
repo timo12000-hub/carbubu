@@ -7,9 +7,9 @@ adb logcat -c
 adb install -r ci/app.apk
 adb shell pm grant $PKG android.permission.ACCESS_FINE_LOCATION
 adb shell pm grant $PKG android.permission.ACCESS_COARSE_LOCATION
-adb emu geo fix 6.3554 46.9035
+adb emu geo fix 6.9293 46.9900
 adb shell am start -W -n $PKG/.MainActivity
-for i in 1 2 3 4; do sleep 10; adb emu geo fix 6.3554 46.9035; shot 0${i}_attente; done
+for i in 1 2 3 4; do sleep 10; adb emu geo fix 6.9293 46.9900; shot 0${i}_attente; done
 PID=$(adb shell pidof $PKG | tr -d '\r'); echo "PID=$PID"
 adb shell cat /proc/net/unix | grep -i devtools > $OUT/sockets.txt
 adb forward tcp:9222 localabstract:webview_devtools_remote_$PID

@@ -126,3 +126,5 @@ main{flex:1;position:relative;overflow:hidden}
 .spinner{width:28px;height:28px;border:3px solid var(--line);border-top-color:var(--accent);border-radius:50%;
   animation:spin .8s linear infinite;margin:40px auto 10px}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+.banner{background:color-mix(in srgb,var(--accent) 10%,var(--card));border-radius:12px;padding:10px 12px;font-size:13px;margin-bottom:2px}

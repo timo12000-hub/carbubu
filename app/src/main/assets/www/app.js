@@ -94,35 +94,42 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
         { enableHighAccuracy: true, timeout: 15000, maximumAge: 120000 });
     });
   }
+  const NOMINATIM = 'https://nominatim.openstreetmap.org';
   async function reverseLabel(lat, lon) {
     try {
-      const j = await getJson(`${GEO_API}/reverse/?lon=${lon}&lat=${lat}`);
-      const p = j.features && j.features[0] && j.features[0].properties;
-      return p ? (p.city || p.label) : null;
-    } catch (e) { return null; }
+      const j = await getJson(`${NOMINATIM}/reverse?format=jsonv2&zoom=10&accept-language=fr&lat=${lat}&lon=${lon}`);
+      const a = j.address || {};
+      return { label: a.city || a.town || a.village || a.municipality || j.name || null, cc: (a.country_code || '').toLowerCase() || null };
+    } catch (e) {
+      try {
+        const j = await getJson(`${GEO_API}/reverse/?lon=${lon}&lat=${lat}`);
+        const p = j.features && j.features[0] && j.features[0].properties;
+        return p ? { label: p.city || p.label, cc: 'fr' } : null;
+      } catch (e2) { return null; }
+    }
   }
   async function locateGps() {
     $('#where').textContent = 'Localisation…';
     try {
       const p = await getGps();
-      setPos(p.lat, p.lon, 'Ma position');
       closeSheet('#locModal');
-      const label = await reverseLabel(p.lat, p.lon);
-      if (label && S.pos) { S.pos.label = '📍 ' + label; store.set('pos', S.pos); updateWhere(); }
+      const info = await reverseLabel(p.lat, p.lon);
+      setPos(p.lat, p.lon, info && info.label ? '📍 ' + info.label : 'Ma position', info && info.cc);
     } catch (e) {
       updateWhere();
       toast('Impossible d\'obtenir ta position : ' + e.message);
       openLocModal();
     }
   }
-  function setPos(lat, lon, label) {
-    S.pos = { lat, lon, label };
+  function setPos(lat, lon, label, cc) {
+    S.pos = { lat, lon, label, cc: cc || null };
     store.set('pos', S.pos);
     updateWhere();
     load();
   }
   function updateWhere() {
-    $('#where').textContent = S.pos ? `${S.pos.label} · ${S.radius} km` : 'Choisis un lieu';
+    const r = S.effRadius && S.effRadius > S.radius ? S.effRadius : S.radius;
+    $('#where').textContent = S.pos ? `${S.pos.label}${S.pos.cc === 'ch' ? ' 🇨🇭' : ''} · ${r} km` : 'Choisis un lieu';
   }
 
   // ---------- données ----------
@@ -219,15 +226,31 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
   async function load() {
     if (!S.pos) { render(); return; }
     S.loading = true; render();
-    const where = `within_distance(geom, geom'POINT(${S.pos.lon} ${S.pos.lat})', ${S.radius}km)`;
-    const all = [];
-    try {
+    let all = [];
+    S.effRadius = S.radius;
+    const fetchRadius = async (km) => {
+      const where = `within_distance(geom, geom'POINT(${S.pos.lon} ${S.pos.lat})', ${km}km)`;
+      const out = [];
       for (let offset = 0; offset < 400; offset += 100) {
         const url = `${API}?where=${encodeURIComponent(where)}&limit=100&offset=${offset}`;
         const j = await getJson(url);
         const recs = j.results || [];
-        all.push(...recs);
-        if (recs.length < 100 || all.length >= (j.total_count || 0)) break;
+        out.push(...recs);
+        if (recs.length < 100 || out.length >= (j.total_count || 0)) break;
+      }
+      return out;
+    };
+    try {
+      all = await fetchRadius(S.radius);
+      // Rien dans le rayon (ex. en Suisse) : on élargit automatiquement
+      for (const km of [30, 45, 60, 80]) {
+        if (all.length >= 3 || km <= S.radius) continue;
+        const more = await fetchRadius(km);
+        if (more.length > all.length) { all = more; S.effRadius = km; }
+        if (all.length >= 3) break;
+      }
+      if (S.effRadius > S.radius && all.length) {
+        toast(`Rien à ${S.radius} km : recherche élargie à ${S.effRadius} km`, 4000);
       }
       S.stations = all.map(normalize).filter(s => s.lat != null).map(s => {
         s.dist = haversine(S.pos.lat, S.pos.lon, s.lat, s.lon);
@@ -315,17 +338,25 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
     const ps = v.map(st => st.prices[k]).filter(p => p && p.p != null && !p.out).map(p => p.p).sort((a, b) => a - b);
     if (!v.length) {
       sum.classList.add('hidden');
-      list.innerHTML = `<div class="empty">Aucune station ne correspond.<br>Agrandis le rayon ou retire des filtres.</div>`;
+      if (S.stations.length && S.filters.size) {
+        list.innerHTML = `<div class="empty">${S.stations.length} stations trouvées, mais aucune avec ces filtres.<br><button class="primary" id="clearF">Retirer les filtres</button></div>`;
+        $('#clearF').onclick = () => { S.filters.clear(); store.set('filters', []); render(); refreshMap(false); };
+      } else {
+        list.innerHTML = `<div class="empty">Aucune station française à moins de ${S.effRadius || S.radius} km.<br>L'appli ne connaît que les stations françaises (les seules dont les prix sont publics).<br><button class="primary" id="emptyLoc">📍 Changer de lieu</button></div>`;
+        $('#emptyLoc').onclick = openLocModal;
+      }
       return;
     }
     if (ps.length) {
       const avg = ps.reduce((a, b) => a + b, 0) / ps.length;
       const { liters } = calcParams();
+      const chNote = S.pos.cc === 'ch' ? `<div class="banner">🇨🇭 Tu es en Suisse : voici les stations françaises les plus proches. Le tri <b>Meilleur compromis</b> compte le trajet aller-retour.</div>` : '';
+      list.dataset.banner = chNote;
       sum.innerHTML = `<div>Moins cher<b>${fmt(ps[0])} €</b></div><div>Moyenne<b>${fmt(avg)} €</b></div><div>Écart sur ${liters} L<b>${fmt((ps[ps.length - 1] - ps[0]) * liters, 2)} €</b></div>`;
       sum.classList.remove('hidden');
     } else sum.classList.add('hidden');
 
-    list.innerHTML = v.map(st => {
+    list.innerHTML = (list.dataset.banner || '') + v.map(st => {
       const p = st.prices[k];
       const o = openState(st);
       const t = p && p.out ? 'none' : tier(p && p.p, ps);
@@ -486,6 +517,19 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
   function autofillCalc() {
     const b = bestFr();
     if (b != null && !$('#cFr').dataset.touched) $('#cFr').value = b.toFixed(3);
+    if (S.pos && S.pos.cc === 'ch' && !$('#cDetour').dataset.touched) {
+      const k = S.fuel;
+      const best = S.stations.filter(st => st.prices[k] && st.prices[k].p != null && !st.prices[k].out)
+        .sort((a, b) => a.prices[k].p - b.prices[k].p)[0];
+      if (best) {
+        $('#cSide').value = 'fr';
+        $('#cDetour').value = Math.round(best.dist * 2 * 1.3);
+      }
+      const ch0 = S.ch.filter(c => c.fuel === S.fuel).sort((a, b) => a.price - b.price)[0];
+      if (ch0 && !$('#cCh').dataset.touched) $('#cCh').value = ch0.price.toFixed(3);
+      calc();
+      return;
+    }
     const ch = S.ch.filter(c => c.fuel === S.fuel).sort((a, b) => a.price - b.price)[0];
     if (ch && !$('#cCh').dataset.touched) {
       $('#cCh').value = ch.price.toFixed(3);
@@ -555,19 +599,26 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
     const box = $('#placeRes');
     if (q.length < 2) { box.innerHTML = ''; return; }
     try {
-      const j = await getJson(`${GEO_API}/search/?q=${encodeURIComponent(q)}&type=municipality&limit=6`);
-      box.innerHTML = (j.features || []).map(f => {
+      const [fr, ch] = await Promise.all([
+        getJson(`${GEO_API}/search/?q=${encodeURIComponent(q)}&type=municipality&limit=4`).catch(() => ({})),
+        getJson(`${NOMINATIM}/search?format=jsonv2&countrycodes=ch&accept-language=fr&addressdetails=1&limit=4&q=${encodeURIComponent(q)}`).catch(() => [])
+      ]);
+      const items = (fr.features || []).map(f => {
         const p = f.properties, [lon, lat] = f.geometry.coordinates;
-        return `<button data-p="${lat},${lon},${esc(p.city || p.label)}"><b>${esc(p.city || p.label)}</b> <span class="muted">${esc(p.postcode || '')} · ${esc(p.context || '')}</span></button>`;
-      }).join('') || '<p class="muted">Aucun résultat</p>';
+        return { lat, lon, name: p.city || p.label, sub: `${p.postcode || ''} · ${p.context || ''}`, cc: 'fr' };
+      }).concat((Array.isArray(ch) ? ch : []).filter(r => /city|town|village|municipality|administrative|hamlet|suburb/.test(r.addresstype || r.type || '')).map(r => {
+        const a = r.address || {};
+        return { lat: +r.lat, lon: +r.lon, name: a.city || a.town || a.village || r.name, sub: `🇨🇭 ${a.postcode || ''} · ${a.state || 'Suisse'}`, cc: 'ch' };
+      }));
+      box.innerHTML = items.map(it => `<button data-p="${it.lat},${it.lon},${it.cc},${esc(it.name)}"><b>${esc(it.name)}</b> <span class="muted">${esc(it.sub)}</span></button>`).join('') || '<p class="muted">Aucun résultat</p>';
       $$('[data-p]', box).forEach(b => b.onclick = () => pickPlace(b.dataset.p));
     } catch (e) { box.innerHTML = '<p class="muted">Recherche indisponible hors ligne</p>'; }
   }
   function pickPlace(s) {
-    const [lat, lon, ...rest] = s.split(',');
+    const [lat, lon, cc, ...rest] = s.split(',');
     closeSheet('#locModal');
     $('#placeQ').value = ''; $('#placeRes').innerHTML = '';
-    setPos(+lat, +lon, rest.join(','));
+    setPos(+lat, +lon, rest.join(','), cc);
   }
 
   // ---------- navigation ----------
@@ -627,7 +678,10 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
 
     render();
     loadRate(false);
-    if (S.pos) load(); else locateGps();
+    if (S.pos) {
+      load();
+      if (S.pos.cc === undefined) reverseLabel(S.pos.lat, S.pos.lon).then(i => { if (i && S.pos) { S.pos.cc = i.cc; store.set('pos', S.pos); render(); autofillCalc(); } });
+    } else locateGps();
     setInterval(() => { if (S.pos && !S.loading && document.visibilityState === 'visible') load(); }, 10 * 60000);
   }
   document.addEventListener('DOMContentLoaded', () => { console.log('init start'); init(); console.log('init ok'); });

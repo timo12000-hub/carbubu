@@ -23,7 +23,7 @@
   <div class="fuel-row" id="fuelRow"></div>
   <div class="ctrl-row">
     <label class="radius">Rayon <b id="radiusVal">15 km</b>
-      <input type="range" id="radius" min="3" max="50" step="1" value="15">
+      <input type="range" id="radius" min="3" max="80" step="1" value="15">
     </label>
     <select id="sort" aria-label="Trier">
       <option value="price">Moins cher</option>
@@ -113,10 +113,12 @@
     <label class="field">Ville ou code postal<input id="placeQ" placeholder="ex. Pontarlier, 25300"></label>
     <div id="placeRes" class="place-res"></div>
     <div class="quick">
-      <button class="ghost" data-place="46.9035,6.3554,Pontarlier">Pontarlier</button>
-      <button class="ghost" data-place="47.0594,6.7489,Morteau">Morteau</button>
-      <button class="ghost" data-place="46.7088,6.3833,Mouthe">Mouthe</button>
-      <button class="ghost" data-place="47.2378,6.0241,Besançon">Besançon</button>
+      <button class="ghost" data-place="46.9035,6.3554,fr,Pontarlier">Pontarlier</button>
+      <button class="ghost" data-place="47.0594,6.7489,fr,Morteau">Morteau</button>
+      <button class="ghost" data-place="47.2378,6.0241,fr,Besançon">Besançon</button>
+      <button class="ghost" data-place="46.9900,6.9293,ch,Neuchâtel">🇨🇭 Neuchâtel</button>
+      <button class="ghost" data-place="47.1035,6.8328,ch,La Chaux-de-Fonds">🇨🇭 La Chaux-de-Fonds</button>
+      <button class="ghost" data-place="46.7128,6.3786,ch,Vallorbe">🇨🇭 Vallorbe</button>
     </div>
     <button id="useGps" class="primary">📍 Utiliser ma position GPS</button>
   </div>

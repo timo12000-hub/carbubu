@@ -24,7 +24,7 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
     else if (d.method === 'Network.loadingFailed') L('[netfail]', d.params.errorText, d.params.blockedReason || '', d.params.corsErrorStatus ? JSON.stringify(d.params.corsErrorStatus) : '');
     else if (d.method === 'Network.responseReceived' && d.params.response.status >= 400) L('[http]', d.params.response.status, d.params.response.url.slice(0, 150));
   });
-  const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); });
+  const send = (method, params = {}) => new Promise(r => { const i = ++id; pend[i] = r; ws.send(JSON.stringify({ id: i, method, params })); setTimeout(() => { if (pend[i]) { delete pend[i]; L('timeout', method); r({}); } }, 20000); });
   const ev = async (expr) => { const r = await send('Runtime.evaluate', { expression: expr, awaitPromise: true, returnByValue: true }); return r.result && r.result.result ? r.result.result.value : JSON.stringify(r); };
   const shot = async n => { const r = await send('Page.captureScreenshot', { format: 'png' }); if (r.result) fs.writeFileSync(`${OUT}/${n}.png`, Buffer.from(r.result.data, 'base64')); else L('shot err', JSON.stringify(r)); };
   const click = async sel => L('click', sel, await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return 'introuvable';e.click();return 'ok'})()`));

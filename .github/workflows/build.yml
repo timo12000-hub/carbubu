@@ -27,7 +27,7 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Stations suisses (OpenStreetMap)
-        run: python3 ci/fetch_ch.py
+        run: bash ci/fetch_ch.sh
 
       - name: Compiler l'APK
         run: gradle :app:assembleRelease --no-daemon

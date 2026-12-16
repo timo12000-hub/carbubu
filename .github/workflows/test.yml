@@ -21,7 +21,7 @@ jobs:
       - name: Licences Android
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - name: Stations suisses (OpenStreetMap)
-        run: python3 ci/fetch_ch.py
+        run: bash ci/fetch_ch.sh
 
       - name: APK de test
         run: gradle :app:assembleDebug --no-daemon && cp app/build/outputs/apk/debug/app-debug.apk ci/app.apk

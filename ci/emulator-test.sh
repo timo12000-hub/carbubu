@@ -8,8 +8,18 @@ adb install -r ci/app.apk
 adb shell pm grant $PKG android.permission.ACCESS_FINE_LOCATION
 adb shell pm grant $PKG android.permission.ACCESS_COARSE_LOCATION
 adb emu geo fix 6.9293 46.9900
-adb shell am start -W -n $PKG/.MainActivity
-for i in 1 2 3 4; do sleep 10; adb emu geo fix 6.9293 46.9900; shot 0${i}_attente; done
+sleep 20
+ready=0
+for attempt in 1 2 3; do
+  adb shell am start -W -n $PKG/.MainActivity
+  for i in $(seq 1 18); do
+    sleep 5; adb emu geo fix 6.9293 46.9900
+    if adb logcat -d -s CarbubuJS:* | grep -q "init ok"; then ready=1; break; fi
+  done
+  [ $ready = 1 ] && break
+  echo "Appli pas prête, relance ($attempt)"; adb shell am force-stop $PKG; sleep 5
+done
+sleep 15; shot 04_attente
 PID=$(adb shell pidof $PKG | tr -d '\r'); echo "PID=$PID"
 adb shell cat /proc/net/unix | grep -i devtools > $OUT/sockets.txt
 adb forward tcp:9222 localabstract:webview_devtools_remote_$PID

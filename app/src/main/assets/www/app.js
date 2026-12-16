@@ -407,7 +407,7 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
     S.chSt = ds.stations.filter(x => Math.abs(x.la - lat) < 0.6 && Math.abs(x.lo - lon) < 0.9)
       .map(x => normalizeOsm({ type: x.id[0] === 'n' ? 'node' : x.id[0] === 'w' ? 'way' : 'relation', id: x.id.slice(1), lat: x.la, lon: x.lo, tags: x.t }))
       .map(st => { st.dist = haversine(lat, lon, st.lat, st.lon); return st; })
-      .filter(st => st.dist <= km);
+      .filter(st => st.dist <= km && !S.fr.some(f => haversine(f.lat, f.lon, st.lat, st.lon) < 0.15));
     refreshChPrices();
     render(); refreshMap(false); autofillCalc();
   }

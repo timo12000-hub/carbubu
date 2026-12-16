@@ -36,7 +36,14 @@ const wait = ms => new Promise(r => setTimeout(r, ms));
   fs.writeFileSync(`${OUT}/api_sample.txt`, String(api)); L('[api]', String(api).slice(0, 300));
   await click('#btnLocate'); await wait(800); await shot('11_modal_lieu');
   await click('#useGps'); await wait(15000); await state('apres GPS'); await shot('12_apres_gps');
-  await shot('12b_neuchatel'); await state('neuchatel');
+  await wait(15000); await shot('12b_neuchatel'); await state('neuchatel');
+  L('[ch]', await ev(`JSON.stringify({ch:[...document.querySelectorAll('.st')].filter(b=>b.textContent.includes('🇨🇭')).length, total:document.querySelectorAll('.st').length})`));
+  await ev(`(()=>{const b=[...document.querySelectorAll('.st')].find(b=>b.textContent.includes('🇨🇭'));b&&b.click()})()`); await wait(800); await shot('12d_fiche_ch');
+  await ev(`(()=>{const i=document.querySelector('[data-chp=gazole]');if(i){i.value='2.05';i.dispatchEvent(new Event('change'))}})()`); await wait(500);
+  await ev(`document.querySelector('#sheet .sheet-body').scrollTo(0,400)`); await wait(300); await shot('12e_fiche_ch_saisie'); await ev('window.handleBack()');
+  await ev(`(()=>{const s=document.querySelector('#sort');s.value='dist';s.dispatchEvent(new Event('change'))})()`); await wait(400); await shot('12f_tri_distance');
+  await ev(`(()=>{const s=document.querySelector('#sort');s.value='price';s.dispatchEvent(new Event('change'))})()`);
+  await click('.tab[data-v="map"]'); await wait(8000); await shot('12g_carte_ch'); await click('.tab[data-v="list"]');
   await click('.tab[data-v="border"]'); await wait(3000); await shot('12c_frontiere_ch'); await click('.tab[data-v="list"]');
   if (!(await ev(`document.querySelectorAll('.st').length`))) {
     await click('#btnLocate'); await wait(600); await click('[data-place^="46.9035"]'); await wait(12000);

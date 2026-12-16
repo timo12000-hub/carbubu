@@ -204,7 +204,7 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
     });
     const services = arr(r.services_service || r.services);
     return {
-      id: String(r.id || r.identifiant || `${lat},${lon}`),
+      id: String(r.id || r.identifiant || `${lat},${lon}`), cc: 'fr',
       lat, lon,
       adresse: (r.adresse || '').trim(),
       ville: (r.ville || '').trim(),
@@ -220,12 +220,13 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
   function stName(st) {
     const n = S.notes[st.id];
     if (n && n.label) return n.label;
+    if (st.cc === 'ch') return st.brand || st.name || 'Station';
     return titleCase(st.ville || st.adresse || 'Station');
   }
 
   async function load() {
     if (!S.pos) { render(); return; }
-    S.loading = true; render();
+    S.loading = true; S.chSt = []; render();
     let all = [];
     S.effRadius = S.radius;
     const fetchRadius = async (km) => {
@@ -252,7 +253,7 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
       if (S.effRadius > S.radius && all.length) {
         toast(`Rien à ${S.radius} km : recherche élargie à ${S.effRadius} km`, 4000);
       }
-      S.stations = all.map(normalize).filter(s => s.lat != null).map(s => {
+      S.fr = all.map(normalize).filter(s => s.lat != null).map(s => {
         s.dist = haversine(S.pos.lat, S.pos.lon, s.lat, s.lon);
         return s;
       });
@@ -260,16 +261,142 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
     } catch (e) {
       const c = store.get('cache', null);
       if (c && c.raw) {
-        S.stations = c.raw.map(normalize).filter(s => s.lat != null).map(s => { s.dist = haversine(S.pos.lat, S.pos.lon, s.lat, s.lon); return s; });
+        S.fr = c.raw.map(normalize).filter(s => s.lat != null).map(s => { s.dist = haversine(S.pos.lat, S.pos.lon, s.lat, s.lon); return s; });
         toast('Hors ligne : affichage des derniers prix enregistrés');
       } else {
         toast('Erreur de chargement des prix (' + e.message + ')');
       }
     }
+    S.stations = S.fr.concat(S.chSt);
     S.loading = false;
     render();
     refreshMap(true);
     autofillCalc();
+    loadCh().then(() => refreshMap(true));
+  }
+
+  // ---------- stations suisses (OpenStreetMap + prix estimés) ----------
+  const CH_DATA_URL = 'https://raw.githubusercontent.com/timo12000-hub/carbubu/main/data/prix-ch.json';
+  const CH_DEFAULT = { date: '2026-12-14', source: 'Moyenne suisse TCS (14/12/2026)', avg: { sp95: 1.79, e10: 1.79, sp98: 1.90, gazole: 2.17 }, motorway: 0.15,
+    brands: { 'ruedi rüssel': -0.06, 'oel-pool': -0.05, migrol: -0.03, tamoil: -0.02, coop: -0.02, avia: -0.01, agrola: 0, eni: 0, socar: 0.01, esso: 0.02, shell: 0.04, bp: 0.04 } };
+  const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
+  S.chData = store.get('chData', CH_DEFAULT);
+  S.chUser = store.get('chUser', {});          // id -> {fuel: {chf, at}}
+  S.fr = []; S.chSt = [];
+  async function loadChData() {
+    try {
+      const j = await getJson(CH_DATA_URL + '?t=' + Math.floor(Date.now() / 3600000));
+      if (j && j.avg) { S.chData = j; store.set('chData', j); refreshChPrices(); }
+    } catch (e) { /* on garde la valeur enregistrée */ }
+  }
+  const DAYMAP = { Mo: 1, Tu: 2, We: 3, Th: 4, Fr: 5, Sa: 6, Su: 0 };
+  const ORDER = [1, 2, 3, 4, 5, 6, 0];
+  function parseOsmHours(oh) {
+    if (!oh) return null;
+    oh = oh.trim();
+    if (/^24\/7$/.test(oh)) { const o = {}; ORDER.forEach(d => o[d] = { closed: false, slots: [['00:00', '24:00']] }); return o; }
+    const out = {};
+    for (let rule of oh.split(';')) {
+      rule = rule.trim();
+      if (!rule || /\bPH\b|\bSH\b/.test(rule.split(' ')[0])) continue;
+      const m = rule.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?,?)+)?\s*(.*)$/);
+      if (!m) continue;
+      let days = ORDER.slice();
+      if (m[1]) {
+        days = [];
+        m[1].split(',').filter(Boolean).forEach(part => {
+          const [a, b] = part.split('-');
+          if (!b) { days.push(DAYMAP[a]); return; }
+          let i = ORDER.indexOf(DAYMAP[a]); const end = ORDER.indexOf(DAYMAP[b]);
+          for (let n = 0; n < 7; n++) { days.push(ORDER[i]); if (i === end) break; i = (i + 1) % 7; }
+        });
+      }
+      const rest = m[2].trim();
+      if (/^(off|closed)$/i.test(rest)) { days.forEach(d => out[d] = { closed: true, slots: [] }); continue; }
+      const slots = (rest.match(/\d{1,2}:\d{2}\s*-\s*\d{1,2}:\d{2}/g) || []).map(t => t.replace(/\s/g, '').split('-').map(x => x.padStart(5, '0')));
+      if (!slots.length) continue;
+      days.forEach(d => out[d] = { closed: false, slots });
+    }
+    return Object.keys(out).length ? out : null;
+  }
+  function chBrandKey(st) {
+    const txt = (st.brand + ' ' + st.name + ' ' + (st.operator || '')).toLowerCase();
+    return Object.keys(S.chData.brands || {}).find(b => txt.includes(b)) || null;
+  }
+  function chEstimate(st, k) {
+    const avg = S.chData.avg || {};
+    if (avg[k] == null) return null;
+    const bk = chBrandKey(st);
+    let v = avg[k] + (bk ? S.chData.brands[bk] : 0);
+    if (st.motorway) v += S.chData.motorway || 0.15;
+    return Math.round(v * 100) / 100;
+  }
+  function normalizeOsm(el) {
+    const t = el.tags || {};
+    const lat = el.lat != null ? el.lat : el.center && el.center.lat;
+    const lon = el.lon != null ? el.lon : el.center && el.center.lon;
+    const yes = v => /^(yes|true|1|free|paid)$/i.test(String(v || ''));
+    const st = {
+      id: 'osm:' + el.type + el.id, cc: 'ch', lat, lon,
+      brand: t.brand || '', name: t.name || '', operator: t.operator || '',
+      adresse: [t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' '),
+      ville: t['addr:city'] || '', cp: t['addr:postcode'] || '',
+      motorway: /raststätte|raststaette|autobahn|autoroute|aire d|area di servizio|autogrill/i.test((t.name || '') + ' ' + (t.operator || '')) || t.highway === 'services',
+      services: [], prices: {}, hours: parseOsmHours(t.opening_hours), osmHours: t.opening_hours || ''
+    };
+    st.h24 = t.opening_hours === '24/7' || yes(t.automated) || yes(t['payment:cards']) && /24\/7/.test(t.opening_hours || '');
+    if (yes(t.compressed_air)) st.services.push('Station de gonflage');
+    if (yes(t.car_wash)) st.services.push('Lavage');
+    if (t.shop || yes(t.shop)) st.services.push('Boutique');
+    if (yes(t.toilets)) st.services.push('Toilettes');
+    if (yes(t.atm)) st.services.push('DAB (distributeur de billets)');
+    if (yes(t.automated) || yes(t.self_service)) st.services.push('Automate 24/24');
+    if (yes(t['fuel:lpg'])) st.services.push('GPL');
+    if (yes(t['fuel:adblue'])) st.services.push('AdBlue');
+    const hasTags = Object.keys(t).some(x => x.startsWith('fuel:'));
+    st.sells = {
+      gazole: !hasTags || yes(t['fuel:diesel']),
+      sp95: !hasTags || yes(t['fuel:octane_95']) || yes(t['fuel:e5']),
+      e10: !hasTags || yes(t['fuel:octane_95']) || yes(t['fuel:e10']),
+      sp98: !hasTags || yes(t['fuel:octane_98']),
+      gplc: yes(t['fuel:lpg']),
+      e85: yes(t['fuel:e85'])
+    };
+    return st;
+  }
+  function refreshChPrices() {
+    const r = rate();
+    S.chSt.forEach(st => {
+      st.prices = {};
+      FUELS.forEach(f => {
+        const u = S.chUser[st.id] && S.chUser[st.id][f.k];
+        if (u && Date.now() - u.at < 21 * 86400000) { st.prices[f.k] = { p: u.chf * r, chf: u.chf, est: false, maj: new Date(u.at).toISOString(), out: false }; return; }
+        if (!st.sells[f.k]) return;
+        const e = chEstimate(st, f.k);
+        if (e != null) st.prices[f.k] = { p: e * r, chf: e, est: true, maj: null, out: false };
+      });
+    });
+    S.stations = S.fr.concat(S.chSt);
+  }
+  async function loadCh() {
+    if (!S.pos) return;
+    const km = Math.min(Math.max(S.effRadius || S.radius, S.radius), 40);
+    const q = `[out:json][timeout:25];area["ISO3166-1"="CH"][admin_level=2]->.ch;nwr(area.ch)["amenity"="fuel"](around:${km * 1000},${S.pos.lat},${S.pos.lon});out center tags;`;
+    let els = null;
+    for (const base of OVERPASS) {
+      try { const j = await getJson(base + '?data=' + encodeURIComponent(q)); els = j.elements || []; break; }
+      catch (e) { console.warn('overpass', base, e.message); }
+    }
+    const key = `${S.pos.lat.toFixed(2)},${S.pos.lon.toFixed(2)},${km}`;
+    if (els) store.set('chCache', { key, els });
+    else { const c = store.get('chCache', null); if (c && c.key === key) els = c.els; }
+    if (!els) { if (S.pos.cc === 'ch') toast('Stations suisses indisponibles pour le moment'); return; }
+    const seen = new Set();
+    S.chSt = els.map(normalizeOsm).filter(st => st.lat != null && !seen.has(st.id) && seen.add(st.id)).map(st => {
+      st.dist = haversine(S.pos.lat, S.pos.lon, st.lat, st.lon); return st;
+    }).filter(st => st.dist <= km + 0.5);
+    refreshChPrices();
+    render(); refreshMap(false); autofillCalc();
   }
 
   // ---------- filtres / tri ----------
@@ -342,7 +469,7 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
         list.innerHTML = `<div class="empty">${S.stations.length} stations trouvées, mais aucune avec ces filtres.<br><button class="primary" id="clearF">Retirer les filtres</button></div>`;
         $('#clearF').onclick = () => { S.filters.clear(); store.set('filters', []); render(); refreshMap(false); };
       } else {
-        list.innerHTML = `<div class="empty">Aucune station française à moins de ${S.effRadius || S.radius} km.<br>L'appli ne connaît que les stations françaises (les seules dont les prix sont publics).<br><button class="primary" id="emptyLoc">📍 Changer de lieu</button></div>`;
+        list.innerHTML = `<div class="empty">Aucune station à moins de ${S.effRadius || S.radius} km.<br><button class="primary" id="emptyLoc">📍 Changer de lieu</button></div>`;
         $('#emptyLoc').onclick = openLocModal;
       }
       return;
@@ -350,7 +477,8 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
     if (ps.length) {
       const avg = ps.reduce((a, b) => a + b, 0) / ps.length;
       const { liters } = calcParams();
-      const chNote = S.pos.cc === 'ch' ? `<div class="banner">🇨🇭 Tu es en Suisse : voici les stations françaises les plus proches. Le tri <b>Meilleur compromis</b> compte le trajet aller-retour.</div>` : '';
+      const chNote = S.chSt.length ? `<div class="banner">🇨🇭 Prix suisses <b>estimés</b> d'après la moyenne TCS du ${esc(String(S.chData.date).split('-').reverse().join('/'))} et l'enseigne, convertis en €. Touche une station suisse pour entrer le vrai prix.</div>`
+        : S.pos.cc === 'ch' ? `<div class="banner">🇨🇭 Tu es en Suisse : voici les stations françaises les plus proches. Le tri <b>Meilleur compromis</b> compte le trajet aller-retour.</div>` : '';
       list.dataset.banner = chNote;
       sum.innerHTML = `<div>Moins cher<b>${fmt(ps[0])} €</b></div><div>Moyenne<b>${fmt(avg)} €</b></div><div>Écart sur ${liters} L<b>${fmt((ps[ps.length - 1] - ps[0]) * liters, 2)} €</b></div>`;
       sum.classList.remove('hidden');
@@ -362,6 +490,7 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
       const t = p && p.out ? 'none' : tier(p && p.p, ps);
       const priceHtml = !p ? `<div class="price p-none">–<small>non vendu</small></div>`
         : p.out ? `<div class="price p-none">Rupture<small>${esc(FUELS.find(f => f.k === k).n)}</small></div>`
+        : st.cc === 'ch' ? `<div class="price p-${t} ${p.est ? 'est' : ''}">${p.est ? '≈' : ''}${fmt(p.p, p.est ? 2 : 3)}<small>${fmt(p.chf, 2)} CHF${p.est ? ' estim.' : ' · toi'}</small></div>`
         : `<div class="price p-${t}">${fmt(p.p)}<small>${esc(ageTxt(p.maj))}</small></div>`;
       const tags = [];
       if (o.open !== null) tags.push(`<span class="tag ${o.open ? 'open' : 'closed'}">${esc(o.txt)}</span>`);
@@ -370,9 +499,10 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
       if (hasSvc(st, /lavage/i)) tags.push('<span class="tag">🚿</span>');
       if (hasSvc(st, /boutique/i)) tags.push('<span class="tag">🛒</span>');
       if (S.notes[st.id] && S.notes[st.id].note) tags.push('<span class="tag">📝</span>');
+      const where = st.cc === 'ch' ? [st.adresse, st.ville].filter(Boolean).join(', ') || st.name : titleCase(st.adresse);
       return `<button class="st" data-id="${esc(st.id)}">${priceHtml}
-        <div class="st-main"><div class="st-name">${esc(stName(st))}</div>
-        <div class="st-meta">${esc(titleCase(st.adresse))} · ${fmt(st.dist, 1)} km${S.sort === 'score' && st.cost ? ` · plein ≈ ${fmt(st.cost, 2)} €` : ''}</div>
+        <div class="st-main"><div class="st-name">${st.cc === 'ch' ? '🇨🇭 ' : ''}${esc(stName(st))}</div>
+        <div class="st-meta">${esc(where)}${where ? ' · ' : ''}${fmt(st.dist, 1)} km${S.sort === 'score' && st.cost ? ` · plein ≈ ${fmt(st.cost, 2)} €` : ''}</div>
         <div class="st-tags">${tags.join('')}</div></div>
         ${S.favs.has(st.id) ? '<span class="st-star">★</span>' : ''}</button>`;
     }).join('');
@@ -385,11 +515,18 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
     if (!st) return;
     const o = openState(st);
     const today = new Date().getDay();
+    const isCh = st.cc === 'ch';
     const prices = FUELS.filter(f => st.prices[f.k]).map(f => {
       const p = st.prices[f.k];
+      if (isCh) return `<div class="pbox ${p.est ? 'est' : ''} ${f.k === S.fuel ? 'sel' : ''}"><div class="n">${f.n}${f.k === 'e10' ? ' (95)' : ''}</div>
+        <div class="v">${p.est ? '≈ ' : ''}${fmt(p.chf, 2)} CHF</div><div class="a">≈ ${fmt(p.p, 3)} € · ${p.est ? 'estimé' : 'saisi ' + esc(ageTxt(p.maj))}</div></div>`;
       return `<div class="pbox ${p.out ? 'out' : ''} ${f.k === S.fuel ? 'sel' : ''}"><div class="n">${f.n}</div>
         <div class="v">${p.out ? 'Rupture' : fmt(p.p) + ' €'}</div><div class="a">${esc(ageTxt(p.maj))}</div></div>`;
     }).join('') || '<p class="muted">Aucun prix publié.</p>';
+    const chInput = isCh ? `<h3>Prix vu sur place (CHF/L)</h3><div class="grid2">${['gazole', 'sp95', 'sp98'].map(k => {
+        const u = S.chUser[st.id] && S.chUser[st.id][k];
+        return `<label class="field">${FUELS.find(f => f.k === k).n}<input type="number" step="0.01" inputmode="decimal" data-chp="${k}" placeholder="${fmt(chEstimate(st, k), 2)}" value="${u ? u.chf.toFixed(2) : ''}"></label>`;
+      }).join('')}</div>` : '';
     let hours = '<p class="muted">Horaires non communiqués par la station.</p>';
     if (st.hours) {
       hours = '<table class="hours">' + [1, 2, 3, 4, 5, 6, 0].map(d => {
@@ -404,10 +541,10 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
     }).join('') + '</div>' : '<p class="muted">Aucun service déclaré.</p>';
     const n = S.notes[st.id] || {};
     $('#sheetContent').innerHTML = `
-      <h2>${esc(stName(st))}</h2>
-      <div class="muted">${esc(titleCase(st.adresse))}, ${esc(st.cp)} ${esc(titleCase(st.ville))} · ${fmt(st.dist, 1)} km</div>
+      <h2>${isCh ? '🇨🇭 ' : ''}${esc(stName(st))}</h2>
+      <div class="muted">${isCh ? esc([st.name !== stName(st) ? st.name : '', st.adresse, [st.cp, st.ville].filter(Boolean).join(' ')].filter(Boolean).join(', ')) : esc(titleCase(st.adresse)) + ', ' + esc(st.cp) + ' ' + esc(titleCase(st.ville))} · ${fmt(st.dist, 1)} km</div>
       <div style="margin-top:6px" class="tag ${o.open ? 'open' : o.open === false ? 'closed' : ''}">${esc(o.txt)}</div>
-      <h3>Prix</h3><div class="prices">${prices}</div>
+      <h3>Prix</h3><div class="prices">${prices}</div>${chInput}
       <h3>Horaires</h3>${hours}
       ${st.h24 ? '<p class="note">💳 Automate carte bancaire disponible 24 h/24.</p>' : ''}
       <h3>Services</h3>${svc}
@@ -418,12 +555,23 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
         <button class="primary" id="go">🧭 Y aller</button>
         <button class="ghost" id="fav">${S.favs.has(st.id) ? '★ Retirer' : '☆ Favori'}</button>
       </div>
-      <p class="note">Prix officiels publiés par les stations (prix-carburants.gouv.fr), mis à jour toutes les 10 min. Le nom de l'enseigne n'est pas fourni : tu peux lui donner un nom perso.</p>`;
+      <p class="note">${isCh ? `Prix estimés : moyenne suisse (${esc(S.chData.source || 'TCS')}) ajustée selon l'enseigne${st.motorway ? ' et majorée pour une station d\'autoroute' : ''}. Le vrai prix peut différer de quelques centimes : entre-le ci-dessus pour comparer au plus juste. Station et horaires : OpenStreetMap.` : 'Prix officiels publiés par les stations (prix-carburants.gouv.fr), mis à jour toutes les 10 min. Le nom de l\'enseigne n\'est pas fourni : tu peux lui donner un nom perso.'}</p>`;
     const save = () => {
       const label = $('#nLabel').value.trim(), note = $('#nNote').value.trim();
       if (label || note) S.notes[st.id] = { label, note }; else delete S.notes[st.id];
       store.set('notes', S.notes);
     };
+    $$('[data-chp]').forEach(inp => inp.onchange = () => {
+      const k = inp.dataset.chp, v = num(inp.value);
+      S.chUser[st.id] = S.chUser[st.id] || {};
+      if (v == null) delete S.chUser[st.id][k];
+      else if (v < 0.8 || v > 4) { toast('Prix inhabituel : vérifie (CHF par litre)'); return; }
+      else { S.chUser[st.id][k] = { chf: v, at: Date.now() }; if (k === 'sp95') S.chUser[st.id].e10 = { chf: v, at: Date.now() }; }
+      if (v == null && k === 'sp95') delete S.chUser[st.id].e10;
+      store.set('chUser', S.chUser);
+      refreshChPrices(); render(); refreshMap(false); autofillCalc();
+      toast('Prix enregistré');
+    });
     $('#nLabel').onchange = () => { save(); render(); };
     $('#nNote').onchange = () => { save(); render(); };
     $('#go').onclick = () => openUrl(`https://www.google.com/maps/dir/?api=1&destination=${st.lat},${st.lon}`);
@@ -471,8 +619,8 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
       const p = st.prices[k];
       const ok = p && p.p != null && !p.out;
       const t = ok ? tier(p.p, ps) : 'none';
-      const label = ok ? fmt(p.p) : (p && p.out ? '✕' : '–');
-      const icon = L.divIcon({ html: `<div class="pin ${t}">${label}</div>`, iconSize: null, className: '' });
+      const label = ok ? (st.cc === 'ch' ? (p.est ? '≈' : '') + fmt(p.p, 2) + ' 🇨🇭' : fmt(p.p)) : (p && p.out ? '✕' : '–');
+      const icon = L.divIcon({ html: `<div class="pin ${t} ${st.cc === 'ch' && p && p.est ? 'est' : ''}">${label}</div>`, iconSize: null, className: '' });
       L.marker([st.lat, st.lon], { icon, zIndexOffset: ok ? Math.round((3 - p.p) * 1000) : -1000 })
         .on('click', () => openStation(st.id)).addTo(layer);
     });
@@ -507,34 +655,32 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
   function showRate() {
     const r = S.rate;
     $('#rateTxt').textContent = r ? `1 CHF = ${fmt(r.v, 4)} €` : `1 CHF ≈ ${fmt(RATE_FALLBACK, 2)} €`;
+    if (S.chSt && S.chSt.length) { refreshChPrices(); render(); refreshMap(false); }
     $('#rateDate').textContent = r ? ` BCE, ${String(r.date).split('-').reverse().join('/')} · 1 € = ${fmt(1 / r.v, 4)} CHF` : ' estimation (hors ligne)';
     calc();
   }
   function bestFr() {
-    const ps = S.stations.map(st => st.prices[S.fuel]).filter(p => p && p.p != null && !p.out).map(p => p.p);
+    const ps = S.fr.map(st => st.prices[S.fuel]).filter(p => p && p.p != null && !p.out).map(p => p.p);
     return ps.length ? Math.min(...ps) : null;
   }
   function autofillCalc() {
-    const b = bestFr();
-    if (b != null && !$('#cFr').dataset.touched) $('#cFr').value = b.toFixed(3);
-    if (S.pos && S.pos.cc === 'ch' && !$('#cDetour').dataset.touched) {
-      const k = S.fuel;
-      const best = S.stations.filter(st => st.prices[k] && st.prices[k].p != null && !st.prices[k].out)
-        .sort((a, b) => a.prices[k].p - b.prices[k].p)[0];
-      if (best) {
-        $('#cSide').value = 'fr';
-        $('#cDetour').value = Math.round(best.dist * 2 * 1.3);
-      }
-      const ch0 = S.ch.filter(c => c.fuel === S.fuel).sort((a, b) => a.price - b.price)[0];
-      if (ch0 && !$('#cCh').dataset.touched) $('#cCh').value = ch0.price.toFixed(3);
-      calc();
-      return;
+    const k = S.fuel;
+    const okP = st => st.prices[k] && st.prices[k].p != null && !st.prices[k].out;
+    const fr = S.fr.filter(okP).sort((a, b) => a.prices[k].p - b.prices[k].p)[0];
+    const ch = S.chSt.filter(okP).sort((a, b) => a.prices[k].chf - b.prices[k].chf || a.dist - b.dist)[0];
+    const manual = S.ch.filter(c => c.fuel === k).sort((a, b) => a.price - b.price)[0];
+    if (fr && !$('#cFr').dataset.touched) $('#cFr').value = fr.prices[k].p.toFixed(3);
+    if (!$('#cCh').dataset.touched) {
+      if (manual && (!ch || manual.price <= ch.prices[k].chf)) $('#cCh').value = manual.price.toFixed(3);
+      else if (ch) $('#cCh').value = ch.prices[k].chf.toFixed(2);
     }
-    const ch = S.ch.filter(c => c.fuel === S.fuel).sort((a, b) => a.price - b.price)[0];
-    if (ch && !$('#cCh').dataset.touched) {
-      $('#cCh').value = ch.price.toFixed(3);
-      if (!$('#cDetour').dataset.touched && ch.dist) $('#cDetour').value = Math.round(ch.dist * 2);
+    if (!$('#cDetour').dataset.touched) {
+      if (S.pos && S.pos.cc === 'ch' && fr) { $('#cSide').value = 'fr'; $('#cDetour').value = Math.round(fr.dist * 2 * 1.3); }
+      else if (ch) { $('#cSide').value = 'ch'; $('#cDetour').value = Math.round(ch.dist * 2 * 1.3); }
+      else if (manual && manual.dist) { $('#cSide').value = 'ch'; $('#cDetour').value = Math.round(manual.dist * 2); }
     }
+    const hint = $('#calcHint');
+    if (hint) hint.textContent = [fr ? `France : ${stName(fr)} (${fmt(fr.dist, 1)} km)` : '', ch ? `Suisse : ${stName(ch)} (${fmt(ch.dist, 1)} km, ${ch.prices[k].est ? 'prix estimé' : 'ton prix'})` : ''].filter(Boolean).join(' · ');
     calc();
   }
   function calc() {
@@ -678,6 +824,7 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
 
     render();
     loadRate(false);
+    loadChData();
     if (S.pos) {
       load();
       if (S.pos.cc === undefined) reverseLabel(S.pos.lat, S.pos.lon).then(i => { if (i && S.pos) { S.pos.cc = i.cc; store.set('pos', S.pos); render(); autofillCalc(); } });

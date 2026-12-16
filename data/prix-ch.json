@@ -1,0 +1,20 @@
+{
+  "date": "2026-12-14",
+  "source": "Moyenne suisse TCS (communiqué du 14/12/2026)",
+  "avg": { "sp95": 1.79, "e10": 1.79, "sp98": 1.90, "gazole": 2.17 },
+  "motorway": 0.15,
+  "brands": {
+    "ruedi rüssel": -0.06,
+    "oel-pool": -0.05,
+    "migrol": -0.03,
+    "tamoil": -0.02,
+    "coop": -0.02,
+    "avia": -0.01,
+    "agrola": 0.0,
+    "eni": 0.0,
+    "socar": 0.01,
+    "esso": 0.02,
+    "shell": 0.04,
+    "bp": 0.04
+  }
+}

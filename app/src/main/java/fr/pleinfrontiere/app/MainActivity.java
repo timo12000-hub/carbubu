@@ -35,6 +35,9 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
+            WebView.setWebContentsDebuggingEnabled(true);
+        }
         web = new WebView(this);
         setContentView(web);
 
@@ -63,6 +66,12 @@ public class MainActivity extends Activity {
             @Override
             public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback) {
                 callback.invoke(origin, hasLocationPermission(), false);
+            }
+
+            @Override
+            public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
+                android.util.Log.i("CarbubuJS", m.messageLevel() + " " + m.message() + " @" + m.sourceId() + ":" + m.lineNumber());
+                return true;
             }
         });
 
@@ -149,10 +158,11 @@ public class MainActivity extends Activity {
             return;
         }
 
-        String provider = null;
-        if (lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER)) provider = LocationManager.NETWORK_PROVIDER;
-        else if (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)) provider = LocationManager.GPS_PROVIDER;
-        if (provider == null) {
+        List<String> enabled = new java.util.ArrayList<>();
+        for (String p : new String[]{LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, "fused"}) {
+            try { if (lm.isProviderEnabled(p)) enabled.add(p); } catch (Exception ignored) { }
+        }
+        if (enabled.isEmpty()) {
             if (best != null) sendLocation(best);
             else sendLocationError("Active la localisation de ton téléphone");
             return;
@@ -170,8 +180,9 @@ public class MainActivity extends Activity {
             @Override public void onProviderDisabled(String p) { }
         };
         try {
-            lm.requestLocationUpdates(provider, 0L, 0f, activeListener, Looper.getMainLooper());
+            for (String p : enabled) lm.requestLocationUpdates(p, 0L, 0f, activeListener, Looper.getMainLooper());
         } catch (SecurityException e) {
+            stopListening();
             sendLocationError("Autorisation de localisation refusée");
             return;
         }
@@ -182,7 +193,7 @@ public class MainActivity extends Activity {
                 if (fallback != null) sendLocation(fallback);
                 else sendLocationError("Position introuvable, réessaie dehors");
             }
-        }, 15000);
+        }, 20000);
     }
 
     private void stopListening() {

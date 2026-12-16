@@ -1,0 +1,21 @@
+--------- beginning of main
+12-16 15:42:26.950  1603  2728 W chromium: [1216/154226.937874:WARNING:url_request_context_config.cc(716)] Unrecognized Cronet experimental option "enable_telemetry" with params "false
+12-16 15:42:26.950  1603  2728 W chromium: 
+12-16 15:42:27.158  1603  2727 W chromium: [1216/154227.158650:WARNING:url_request_context_config.cc(716)] Unrecognized Cronet experimental option "enable_telemetry" with params "false
+12-16 15:42:27.158  1603  2727 W chromium: 
+12-16 15:42:36.009  1603  3213 I chromium: [1216/154236.005388:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-16 15:42:36.013  1603  3213 I chromium: [1216/154236.012994:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-16 15:42:42.024  3495  3521 I chromium: [1216/154242.024323:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-16 15:42:42.024  3495  3521 I chromium: [1216/154242.024548:INFO:variations_seed_loader.cc(66)] Failed to open file for reading.: No such file or directory (2)
+12-16 15:42:42.768  3527  3565 W chromium: [WARNING:runtime_features.cc(694)] SharedStorage for M118+ cannot be enabled in this configuration. Use --enable-features=SharedStorageAPI,SharedStorageAPIM118 in addition.
+12-16 15:42:42.768  3527  3565 W chromium: [WARNING:runtime_features.cc(730)] AttributionReportingCrossAppWeb cannot be enabled in this configuration. Use --enable-features=ConversionMeasurement,AttributionReportingCrossAppWeb in addition.
+12-16 15:42:43.063  3527  3565 I chromium: [INFO:viewport_data.cc(133)] E2E_Used ViewportFitCover
+12-16 15:42:43.326  3527  3565 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-16 15:42:46.795  3495  3495 I CarbubuJS: LOG init start @https://appassets.androidplatform.net/www/app.js:847
+12-16 15:42:46.944  3495  3495 I CarbubuJS: LOG init ok @https://appassets.androidplatform.net/www/app.js:847
+12-16 15:42:48.078  3495  3495 I CarbubuJS: pageFinished https://appassets.androidplatform.net/www/index.html
+12-16 15:42:48.082  3495  3495 E CarbubuJS: loadError https://appassets.androidplatform.net/favicon.ico -1 There was a network error.
+12-16 15:43:10.198  3527  3565 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-16 15:43:10.199  3527  3565 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-16 15:43:42.155  3527  3565 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom
+12-16 15:43:57.704  3527  3565 I chromium: [INFO:document_style_environment_variables.cc(104)] E2E_Used SafeAreaInsetBottom

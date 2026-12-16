@@ -1,0 +1,9 @@
+[ {
+   "description": "{\"attached\":true,\"empty\":false,\"height\":2209,\"never_attached\":false,\"screenX\":0,\"screenY\":128,\"visible\":true,\"width\":1080}",
+   "devtoolsFrontendUrl": "https://chrome-devtools-frontend.appspot.com/serve_internal_file/@7741f71cbce3b7dfe3eb5890976d2596364b0733/inspector.html?ws=localhost:9222/devtools/page/9BAE1ABAA0E2479DE6975D6124D472C2",
+   "id": "9BAE1ABAA0E2479DE6975D6124D472C2",
+   "title": "Carbubu",
+   "type": "page",
+   "url": "https://appassets.androidplatform.net/www/index.html",
+   "webSocketDebuggerUrl": "ws://localhost:9222/devtools/page/9BAE1ABAA0E2479DE6975D6124D472C2"
+} ]

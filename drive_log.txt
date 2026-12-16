@@ -1,0 +1,28 @@
+targets [{"description":"{\"attached\":true,\"empty\":false,\"height\":2209,\"never_attached\":false,\"screenX\":0,\"screenY\":128,\"visible\":true,\"width\":1080}","devtoolsFrontendUrl":"https://chrome-devtools-frontend.appspot.com/serve_internal_file/@7741f71cbce3b7dfe3eb5890976d2596364b0733/inspector.html?ws=localhost:9222/devtools/page/9BAE1ABAA0E2479DE6975D6124D472C2","id":"9BAE1ABAA0E2479DE6975D6124D472C2","title":"Carbubu","type":"page","url":"https://appassets.androidplatform.net/www/index.html","webSocketDebuggerUrl":"ws://localhost:9222/devtools/page/9BAE1ABAA0E2479DE6975D6124D472C2"}]
+[console] log init start
+[console] log init ok
+url https://appassets.androidplatform.net/www/index.html
+[etat] initial {"where":"📍 Neuchâtel 🇨🇭 · 30 km","stations":84,"list":"🇨🇭 Prix suisses estimés d'après la moyenne TCS du 14/12/2026 et l'enseigne, convertis en €. Touche une station suisse pour entrer le vrai prix.\n1,899\nil y a 6 h\nMaîche\n1 Rue Du Jura · 29,8 km\nOuvert jusqu'à 19h00\n💳 24/24\n🛞 Gonfleur\n🚿\n🛒\n1,949\nil y a 4 j\nVillers-Le-Lac\nLes Terres Rouges · 21,3 km\nOuvert 24 h/24\n💳 24/24\n🛞 Gonfleur\n🚿\n1,949\nil y a 4 j\nMorteau\nRoute Du Pre Des Combes · 24,8 km\nOuvert jusqu'à 19h00\n💳 24/24\n🛞 Gonfleur\n🚿\n1,949\nil y a 4 j\nMorteau\n4 Rue Du Clos Jeune · 25,3 km\n","size":"412x842","ready":"complete"}
+[api] 200 {"total_count": 7, "results": [{"id": 25300005, "latitude": "4692200", "longitude": "634300", "cp": "25300", "pop": "R", "adresse": "Rue de Besan\u00e7on", "ville": "Doubs", "horaires": "{\"@automate-24-24\": \"1\", \"jour\": [{\"@id\": \"1\", \"@nom\": \"Lundi\", \"@ferme\": \"\"}, {\"@id\": \"
+click #btnLocate ok
+click #useGps ok
+[etat] apres GPS {"where":"📍 Neuchâtel 🇨🇭 · 30 km","stations":84,"list":"🇨🇭 Prix suisses estimés d'après la moyenne TCS du 14/12/2026 et l'enseigne, convertis en €. Touche une station suisse pour entrer le vrai prix.\n1,899\nil y a 6 h\nMaîche\n1 Rue Du Jura · 29,8 km\nOuvert jusqu'à 19h00\n💳 24/24\n🛞 Gonfleur\n🚿\n🛒\n1,949\nil y a 4 j\nVillers-Le-Lac\nLes Terres Rouges · 21,3 km\nOuvert 24 h/24\n💳 24/24\n🛞 Gonfleur\n🚿\n1,949\nil y a 4 j\nMorteau\nRoute Du Pre Des Combes · 24,8 km\nOuvert jusqu'à 19h00\n💳 24/24\n🛞 Gonfleur\n🚿\n1,949\nil y a 4 j\nMorteau\n4 Rue Du Clos Jeune · 25,3 km\n","size":"412x842","ready":"complete"}
+[etat] neuchatel {"where":"📍 Neuchâtel 🇨🇭 · 30 km","stations":84,"list":"🇨🇭 Prix suisses estimés d'après la moyenne TCS du 14/12/2026 et l'enseigne, convertis en €. Touche une station suisse pour entrer le vrai prix.\n1,899\nil y a 6 h\nMaîche\n1 Rue Du Jura · 29,8 km\nOuvert jusqu'à 19h00\n💳 24/24\n🛞 Gonfleur\n🚿\n🛒\n1,949\nil y a 4 j\nVillers-Le-Lac\nLes Terres Rouges · 21,3 km\nOuvert 24 h/24\n💳 24/24\n🛞 Gonfleur\n🚿\n1,949\nil y a 4 j\nMorteau\nRoute Du Pre Des Combes · 24,8 km\nOuvert jusqu'à 19h00\n💳 24/24\n🛞 Gonfleur\n🚿\n1,949\nil y a 4 j\nMorteau\n4 Rue Du Clos Jeune · 25,3 km\n","size":"412x842","ready":"complete"}
+[ch] {"ch":74,"total":84}
+click .tab[data-v="map"] ok
+[netfail] net::ERR_ABORTED  
+[netfail] net::ERR_ABORTED  
+[netfail] net::ERR_ABORTED  
+click .tab[data-v="list"] ok
+click .tab[data-v="border"] ok
+click .tab[data-v="list"] ok
+click .st ok
+click [data-f="open"] ok
+[etat] filtre open {"where":"📍 Neuchâtel 🇨🇭 · 30 km","stations":28,"list":"🇨🇭 Prix suisses estimés d'après la moyenne TCS du 14/12/2026 et l'enseigne, convertis en €. Touche une station suisse pour entrer le vrai prix.\n1,899\nil y a 6 h\nMaîche\n1 Rue Du Jura · 29,8 km\nOuvert jusqu'à 19h00\n💳 24/24\n🛞 Gonfleur\n🚿\n🛒\n1,949\nil y a 4 j\nVillers-Le-Lac\nLes Terres Rouges · 21,3 km\nOuvert 24 h/24\n💳 24/24\n🛞 Gonfleur\n🚿\n1,949\nil y a 4 j\nMorteau\nRoute Du Pre Des Combes · 24,8 km\nOuvert jusqu'à 19h00\n💳 24/24\n🛞 Gonfleur\n🚿\n1,949\nil y a 4 j\nMorteau\n4 Rue Du Clos Jeune · 25,3 km\n","size":"412x842","ready":"complete"}
+click [data-f="open"] ok
+click [data-f="air"] ok
+[etat] filtre air {"where":"📍 Neuchâtel 🇨🇭 · 30 km","stations":11,"list":"🇨🇭 Prix suisses estimés d'après la moyenne TCS du 14/12/2026 et l'enseigne, convertis en €. Touche une station suisse pour entrer le vrai prix.\n1,899\nil y a 6 h\nMaîche\n1 Rue Du Jura · 29,8 km\nOuvert jusqu'à 19h00\n💳 24/24\n🛞 Gonfleur\n🚿\n🛒\n1,949\nil y a 4 j\nVillers-Le-Lac\nLes Terres Rouges · 21,3 km\nOuvert 24 h/24\n💳 24/24\n🛞 Gonfleur\n🚿\n1,949\nil y a 4 j\nMorteau\nRoute Du Pre Des Combes · 24,8 km\nOuvert jusqu'à 19h00\n💳 24/24\n🛞 Gonfleur\n🚿\n1,999\nil y a 4 j\nMorteau\n15 Rue Saint Michel · 25,4 km\n","size":"412x842","ready":"complete"}
+click [data-f="air"] ok
+click .tab[data-v="map"] ok
+click .tab[data-v="border"] ok
+click .tab[data-v="list"] ok

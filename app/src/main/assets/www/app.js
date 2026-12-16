@@ -423,7 +423,7 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
       maxZoom: 19,
       attribution: '© contributeurs OpenStreetMap'
     }).addTo(map);
-    L.control.zoom({ position: 'bottomright' }).addTo(map);
+    L.control.zoom({ position: 'topright' }).addTo(map);
     layer = L.layerGroup().addTo(map);
     const c = S.pos || { lat: 46.9035, lon: 6.3554 };
     map.setView([c.lat, c.lon], 12);

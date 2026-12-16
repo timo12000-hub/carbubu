@@ -49,10 +49,16 @@ public class MainActivity extends Activity {
         if ((getApplicationInfo().flags & android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
             WebView.setWebContentsDebuggingEnabled(true);
         }
+        boolean night = (getResources().getConfiguration().uiMode
+                & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
+        int bg = night ? 0xFF121416 : 0xFFF4F2EE;
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(bg);
         web = new WebView(this);
-        web.setBackgroundColor(0xFFF4F2EE);
-        setContentView(web);
-        web.setOnApplyWindowInsetsListener((v, insets) -> {
+        web.setBackgroundColor(bg);
+        root.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
+        root.setOnApplyWindowInsetsListener((v, insets) -> {
             int top, bottom, left, right;
             if (Build.VERSION.SDK_INT >= 30) {
                 android.graphics.Insets b = insets.getInsets(android.view.WindowInsets.Type.systemBars()

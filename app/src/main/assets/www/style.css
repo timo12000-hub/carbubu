@@ -42,7 +42,7 @@ main{flex:1;position:relative;overflow:hidden}
 .view{position:absolute;inset:0;overflow-y:auto;display:none;padding:4px 16px 90px}
 .view.active{display:block}
 #view-map{padding:0}
-#map{position:absolute;inset:0}
+#map{position:absolute;top:0;left:0;right:0;bottom:62px}
 
 .summary{background:var(--card);border-radius:14px;padding:12px 14px;margin:6px 0 10px;box-shadow:var(--shadow);
   display:flex;justify-content:space-between;gap:10px;font-size:13px}

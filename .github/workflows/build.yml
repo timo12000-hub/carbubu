@@ -27,6 +27,8 @@ jobs:
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
       - name: Stations suisses (OpenStreetMap)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: bash ci/fetch_ch.sh
 
       - name: Compiler l'APK

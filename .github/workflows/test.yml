@@ -5,6 +5,9 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: write
+
 jobs:
   emulator:
     runs-on: ubuntu-latest
@@ -40,3 +43,11 @@ jobs:
         with:
           name: resultats-test
           path: ci/out/
+      - name: Publier les résultats dans la branche test-results
+        if: always()
+        run: |
+          cd ci/out
+          git init -q -b test-results
+          git config user.name ci && git config user.email ci@localhost
+          git add -A && git commit -qm "Résultats run ${GITHUB_RUN_NUMBER}"
+          git push -qf "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${GITHUB_REPOSITORY}" test-results

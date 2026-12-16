@@ -1,4 +1,5 @@
 /* Plein Frontière — comparateur de carburant France / Suisse */
+window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
 (function () {
   'use strict';
 
@@ -609,5 +610,5 @@
     if (S.pos) load(); else locateGps();
     setInterval(() => { if (S.pos && !S.loading && document.visibilityState === 'visible') load(); }, 10 * 60000);
   }
-  document.addEventListener('DOMContentLoaded', init);
+  document.addEventListener('DOMContentLoaded', () => { console.log('init start'); init(); console.log('init ok'); });
 })();

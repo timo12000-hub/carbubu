@@ -27,7 +27,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - name: Outils de pilotage
-        run: cd ci && npm init -y >/dev/null && npm i playwright-core@1.49.1 --silent
+        run: cd ci && npm init -y >/dev/null && npm i ws@8 --silent
       - name: Lancer le test
         uses: reactivecircus/android-emulator-runner@v2
         with:

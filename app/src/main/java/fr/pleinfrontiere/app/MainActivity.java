@@ -54,6 +54,23 @@ public class MainActivity extends Activity {
 
         web.setWebViewClient(new WebViewClient() {
             @Override
+            public void onPageFinished(WebView view, String url) {
+                android.util.Log.i("CarbubuJS", "pageFinished " + url);
+            }
+
+            @Override
+            public void onReceivedError(WebView view, WebResourceRequest req, android.webkit.WebResourceError err) {
+                android.util.Log.e("CarbubuJS", "loadError " + req.getUrl() + " " + err.getErrorCode() + " " + err.getDescription());
+            }
+
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail d) {
+                android.util.Log.e("CarbubuJS", "renderGone crash=" + d.didCrash());
+                recreate();
+                return true;
+            }
+
+            @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 Uri u = request.getUrl();
                 if ("file".equals(u.getScheme())) return false;

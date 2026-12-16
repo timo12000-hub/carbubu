@@ -279,7 +279,6 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
   const CH_DATA_URL = 'https://raw.githubusercontent.com/timo12000-hub/carbubu/main/data/prix-ch.json';
   const CH_DEFAULT = { date: '2026-12-14', source: 'Moyenne suisse TCS (14/12/2026)', avg: { sp95: 1.79, e10: 1.79, sp98: 1.90, gazole: 2.17 }, motorway: 0.15,
     brands: { 'ruedi rüssel': -0.06, 'oel-pool': -0.05, migrol: -0.03, tamoil: -0.02, coop: -0.02, avia: -0.01, agrola: 0, eni: 0, socar: 0.01, esso: 0.02, shell: 0.04, bp: 0.04 } };
-  const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
   S.chData = store.get('chData', CH_DEFAULT);
   S.chUser = store.get('chUser', {});          // id -> {fuel: {chf, at}}
   S.fr = []; S.chSt = [];
@@ -378,23 +377,37 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
     });
     S.stations = S.fr.concat(S.chSt);
   }
+  const CH_ST_REMOTE = 'https://github.com/timo12000-hub/carbubu/releases/latest/download/stations-ch.json';
+  let chAll = null;
+  async function chDataset() {
+    if (chAll) return chAll;
+    let best = null;
+    try {   // copie embarquée dans l'APK
+      const r = await fetch('data/stations-ch.json');
+      if (r.ok) best = await r.json();
+    } catch (e) { /* absente */ }
+    const cached = store.get('chStations', null);
+    if (cached && cached.stations && (!best || cached.updated > best.updated)) best = cached;
+    const age = best ? (Date.now() - new Date(best.updated).getTime()) / 86400000 : 999;
+    if (age > 14) {
+      try {
+        const j = await getJson(CH_ST_REMOTE);
+        if (j && j.stations && (!best || j.updated >= best.updated)) { best = j; store.set('chStations', j); }
+      } catch (e) { console.warn('stations CH', e.message); }
+    }
+    chAll = best;
+    return best;
+  }
   async function loadCh() {
     if (!S.pos) return;
     const km = Math.min(Math.max(S.effRadius || S.radius, S.radius), 40);
-    const q = `[out:json][timeout:25];area["ISO3166-1"="CH"][admin_level=2]->.ch;nwr(area.ch)["amenity"="fuel"](around:${km * 1000},${S.pos.lat},${S.pos.lon});out center tags;`;
-    let els = null;
-    for (const base of OVERPASS) {
-      try { const j = await getJson(base + '?data=' + encodeURIComponent(q)); els = j.elements || []; break; }
-      catch (e) { console.warn('overpass', base, e.message); }
-    }
-    const key = `${S.pos.lat.toFixed(2)},${S.pos.lon.toFixed(2)},${km}`;
-    if (els) store.set('chCache', { key, els });
-    else { const c = store.get('chCache', null); if (c && c.key === key) els = c.els; }
-    if (!els) { if (S.pos.cc === 'ch') toast('Stations suisses indisponibles pour le moment'); return; }
-    const seen = new Set();
-    S.chSt = els.map(normalizeOsm).filter(st => st.lat != null && !seen.has(st.id) && seen.add(st.id)).map(st => {
-      st.dist = haversine(S.pos.lat, S.pos.lon, st.lat, st.lon); return st;
-    }).filter(st => st.dist <= km + 0.5);
+    const ds = await chDataset();
+    if (!ds || !ds.stations) { if (S.pos.cc === 'ch') toast('Stations suisses indisponibles pour le moment'); return; }
+    const { lat, lon } = S.pos;
+    S.chSt = ds.stations.filter(x => Math.abs(x.la - lat) < 0.6 && Math.abs(x.lo - lon) < 0.9)
+      .map(x => normalizeOsm({ type: x.id[0] === 'n' ? 'node' : x.id[0] === 'w' ? 'way' : 'relation', id: x.id.slice(1), lat: x.la, lon: x.lo, tags: x.t }))
+      .map(st => { st.dist = haversine(lat, lon, st.lat, st.lon); return st; })
+      .filter(st => st.dist <= km);
     refreshChPrices();
     render(); refreshMap(false); autofillCalc();
   }

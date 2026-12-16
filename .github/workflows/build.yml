@@ -26,6 +26,9 @@ jobs:
       - name: Licences Android
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
+      - name: Stations suisses (OpenStreetMap)
+        run: python3 ci/fetch_ch.py
+
       - name: Compiler l'APK
         run: gradle :app:assembleRelease --no-daemon
 
@@ -42,7 +45,8 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           TAG="v1.0.${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" Carbubu.apk \
+          FILES="Carbubu.apk"; [ -f app/src/main/assets/www/data/stations-ch.json ] && cp app/src/main/assets/www/data/stations-ch.json . && FILES="$FILES stations-ch.json"
+          gh release create "$TAG" $FILES \
             --title "Carbubu $TAG" \
             --notes "APK à installer sur Android. Ouvre Carbubu.apk sur ton téléphone." \
             --latest

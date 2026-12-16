@@ -400,7 +400,7 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
   }
   async function loadCh() {
     if (!S.pos) return;
-    const km = Math.min(Math.max(S.effRadius || S.radius, S.radius), 40);
+    const km = Math.min(S.radius, 40);
     const ds = await chDataset();
     if (!ds || !ds.stations) { if (S.pos.cc === 'ch') toast('Stations suisses indisponibles pour le moment'); return; }
     const { lat, lon } = S.pos;

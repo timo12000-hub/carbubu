@@ -4,7 +4,8 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
   'use strict';
 
   const API = 'https://data.economie.gouv.fr/api/explore/v2.1/catalog/datasets/prix-des-carburants-en-france-flux-instantane-v2/records';
-  const RATE_API = 'https://api.frankfurter.app/latest?from=CHF&to=EUR';
+  const RATE_APIS = ['https://api.frankfurter.dev/v1/latest?base=CHF&symbols=EUR', 'https://api.frankfurter.app/latest?from=CHF&to=EUR'];
+  const RATE_FALLBACK = 1.07;
   const GEO_API = 'https://api-adresse.data.gouv.fr';
   const FUELS = [
     { k: 'gazole', n: 'Gazole' }, { k: 'e10', n: 'SP95-E10' }, { k: 'sp95', n: 'SP95' },
@@ -45,6 +46,26 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
   const fmt = (n, d = 3) => n == null || isNaN(n) ? '–' : n.toFixed(d).replace('.', ',');
   const toast = (msg, ms = 2600) => { const t = $('#toast'); t.textContent = msg; t.classList.remove('hidden'); clearTimeout(t._h); t._h = setTimeout(() => t.classList.add('hidden'), ms); };
 
+  // ---------- requêtes : natif (sans CORS) si dispo ----------
+  const nativeWait = {};
+  let nativeId = 0;
+  window.__onNativeFetch = function (id, status, text) { const cb = nativeWait[id]; delete nativeWait[id]; if (cb) cb(status, text); };
+  function getJson(url) {
+    if (window.Android && window.Android.fetchText) {
+      return new Promise((resolve, reject) => {
+        const id = 'f' + (++nativeId);
+        const to = setTimeout(() => { delete nativeWait[id]; reject(new Error('délai dépassé')); }, 25000);
+        nativeWait[id] = (status, text) => {
+          clearTimeout(to);
+          if (status < 200 || status >= 300) return reject(new Error(status ? 'HTTP ' + status : (text || 'réseau indisponible')));
+          try { resolve(JSON.parse(text)); } catch (e) { reject(new Error('réponse illisible')); }
+        };
+        window.Android.fetchText(id, url);
+      });
+    }
+    return fetch(url).then(r => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.json(); });
+  }
+
   // ---------- géo ----------
   function haversine(a, b, c, d) {
     const R = 6371, r = Math.PI / 180, dLat = (c - a) * r, dLon = (d - b) * r;
@@ -75,8 +96,7 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
   }
   async function reverseLabel(lat, lon) {
     try {
-      const r = await fetch(`${GEO_API}/reverse/?lon=${lon}&lat=${lat}`);
-      const j = await r.json();
+      const j = await getJson(`${GEO_API}/reverse/?lon=${lon}&lat=${lat}`);
       const p = j.features && j.features[0] && j.features[0].properties;
       return p ? (p.city || p.label) : null;
     } catch (e) { return null; }
@@ -193,7 +213,7 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
   function stName(st) {
     const n = S.notes[st.id];
     if (n && n.label) return n.label;
-    return titleCase(st.adresse || 'Station') ;
+    return titleCase(st.ville || st.adresse || 'Station');
   }
 
   async function load() {
@@ -204,9 +224,7 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
     try {
       for (let offset = 0; offset < 400; offset += 100) {
         const url = `${API}?where=${encodeURIComponent(where)}&limit=100&offset=${offset}`;
-        const res = await fetch(url);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        const j = await res.json();
+        const j = await getJson(url);
         const recs = j.results || [];
         all.push(...recs);
         if (recs.length < 100 || all.length >= (j.total_count || 0)) break;
@@ -323,7 +341,7 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
       if (S.notes[st.id] && S.notes[st.id].note) tags.push('<span class="tag">📝</span>');
       return `<button class="st" data-id="${esc(st.id)}">${priceHtml}
         <div class="st-main"><div class="st-name">${esc(stName(st))}</div>
-        <div class="st-meta">${esc(titleCase(st.ville))} · ${fmt(st.dist, 1)} km${S.sort === 'score' && st.cost ? ` · plein ≈ ${fmt(st.cost, 2)} €` : ''}</div>
+        <div class="st-meta">${esc(titleCase(st.adresse))} · ${fmt(st.dist, 1)} km${S.sort === 'score' && st.cost ? ` · plein ≈ ${fmt(st.cost, 2)} €` : ''}</div>
         <div class="st-tags">${tags.join('')}</div></div>
         ${S.favs.has(st.id) ? '<span class="st-star">★</span>' : ''}</button>`;
     }).join('');
@@ -401,10 +419,11 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
   function initMap() {
     if (map || typeof L === 'undefined') return;
     map = L.map('map', { zoomControl: false, attributionControl: true });
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      maxZoom: 19, subdomains: 'abcd',
-      attribution: '© OpenStreetMap, © CARTO'
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      maxZoom: 19,
+      attribution: '© contributeurs OpenStreetMap'
     }).addTo(map);
+    L.control.zoom({ position: 'bottomright' }).addTo(map);
     layer = L.layerGroup().addTo(map);
     const c = S.pos || { lat: 46.9035, lon: 6.3554 };
     map.setView([c.lat, c.lon], 12);
@@ -436,26 +455,28 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
   function rate() {
     const m = num($('#rateManual').value);
     if (m) return m;
-    return S.rate ? S.rate.v : null;
+    return S.rate ? S.rate.v : RATE_FALLBACK;
   }
   async function loadRate(force) {
     if (!force && S.rate && Date.now() - (S.rate.at || 0) < 6 * 3600000) { showRate(); return; }
     $('#rateTxt').textContent = '…';
-    try {
-      const r = await fetch(RATE_API);
-      const j = await r.json();
-      if (!j.rates || !j.rates.EUR) throw new Error('réponse vide');
-      S.rate = { v: j.rates.EUR, date: j.date, at: Date.now() };
-      store.set('rate', S.rate);
-    } catch (e) {
-      if (!S.rate) toast('Taux indisponible : saisis-le à la main');
+    let ok = false;
+    for (const u of RATE_APIS) {
+      try {
+        const j = await getJson(u);
+        const v = j.rates && j.rates.EUR;
+        if (!v) throw new Error('réponse vide');
+        S.rate = { v, date: j.date, at: Date.now() };
+        store.set('rate', S.rate); ok = true; break;
+      } catch (e) { console.warn('taux', u, e.message); }
     }
+    if (!ok && !S.rate) toast('Taux du jour indisponible : estimation utilisée');
     showRate();
   }
   function showRate() {
     const r = S.rate;
-    $('#rateTxt').textContent = r ? `1 CHF = ${fmt(r.v, 4)} €` : 'Taux inconnu';
-    $('#rateDate').textContent = r ? ` BCE, ${r.date.split('-').reverse().join('/')} · 1 € = ${fmt(1 / r.v, 4)} CHF` : '';
+    $('#rateTxt').textContent = r ? `1 CHF = ${fmt(r.v, 4)} €` : `1 CHF ≈ ${fmt(RATE_FALLBACK, 2)} €`;
+    $('#rateDate').textContent = r ? ` BCE, ${String(r.date).split('-').reverse().join('/')} · 1 € = ${fmt(1 / r.v, 4)} CHF` : ' estimation (hors ligne)';
     calc();
   }
   function bestFr() {
@@ -534,8 +555,7 @@ window.onerror=function(m,src,l){console.error('JSERR '+m+' @'+src+':'+l)};
     const box = $('#placeRes');
     if (q.length < 2) { box.innerHTML = ''; return; }
     try {
-      const r = await fetch(`${GEO_API}/search/?q=${encodeURIComponent(q)}&type=municipality&limit=6`);
-      const j = await r.json();
+      const j = await getJson(`${GEO_API}/search/?q=${encodeURIComponent(q)}&type=municipality&limit=6`);
       box.innerHTML = (j.features || []).map(f => {
         const p = f.properties, [lon, lat] = f.geometry.coordinates;
         return `<button data-p="${lat},${lon},${esc(p.city || p.label)}"><b>${esc(p.city || p.label)}</b> <span class="muted">${esc(p.postcode || '')} · ${esc(p.context || '')}</span></button>`;
